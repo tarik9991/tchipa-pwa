@@ -12,12 +12,24 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:video_player/video_player.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'dart:io' show File;
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
 
 // ============================================
 // CONFIGURATION
 // ============================================
 const String kVpsBase       = 'https://api.tchipa.co.uk';
-const String kAgentTelegram = 'https://t.me/c/3983752002/1';
+const String kAgentTelegram = 'https://t.me/tchipa_UK';
+// Build Google Play (--dart-define=PLAY_STORE=true) : sans adresses USDT ni mise à jour par APK.
+const bool   kPlayBuild     = bool.fromEnvironment('PLAY_STORE');
+// CI passes --dart-define=BUILD_NUMBER=<run number> and publishes version.json next to
+// the APK; a local build stays at 0 and never nags about updates.
+const int    kBuildNumber   = int.fromEnvironment('BUILD_NUMBER');
+const String kApkUrl        = 'https://github.com/tarik9991/tchipa-app/releases/latest/download/app-release.apk';
+const String kVersionUrl    = 'https://github.com/tarik9991/tchipa-app/releases/latest/download/version.json';
 const double kExchangeRate  = 242.0;
 
 class UserProfile {
@@ -460,7 +472,7 @@ class AppColors {
       inputFg  = Colors.white;
       navUnsel = Colors.white38;
     } else {
-      // Clair (defaut, 2026-11-06) : blanc facon AliExpress/Temu, bords orange pale
+      // Clair (defaut, 2026-11-05) : blanc facon AliExpress/Temu, bords orange pale
       bg       = const Color(0xFFF6F6F6);
       surface  = const Color(0xFFFFFFFF);
       card     = const Color(0xFFFFF4EC);
@@ -481,195 +493,39 @@ class AppColors {
 // TRANSLATIONS (FR / AR)
 // ============================================
 class _L {
-  final String activate;
-  final String activateSubtitle;
-  final String chooseAmount;
-  final String payDirectly;
-  final String sendExactly;
-  final String usdtPolygonOnly;
-  final String exactAmount;
-  final String usdtAddress;
-  final String addressCopied;
-  final String polygonWarning;
-  final String paidVerify;
-  final String orderCreated;
-  final String newVccCard;
-  final String checking;
-  final String cardReady;
-  final String newCardActivated;
-  final String viewCard;
-  final String close;
-  final String paymentReceived;
-  final String paymentNotReceived;
-  final String recharge;
-  final String createOrder;
-  final String myProfile;
-  final String saveProfile;
   final String biometric;
   final String biometricSub;
-  final String agentMode;
   final String settings;
   final String language;
-  final String theme;
   final String lightMode;
   final String darkMode;
-  final String french;
-  final String arabic;
-  final String home;
-  final String transactions;
-  final String profile;
-  final String activate2;
-  final String activated;
-  final String cardActive;
-  final String activateCard;
-  final String cardReady2;
-  final String cardActivated;
-  final String mastercard;
-  final String cardNetwork;
 
   const _L({
-    required this.activate,
-    required this.activateSubtitle,
-    required this.chooseAmount,
-    required this.payDirectly,
-    required this.sendExactly,
-    required this.usdtPolygonOnly,
-    required this.exactAmount,
-    required this.usdtAddress,
-    required this.addressCopied,
-    required this.polygonWarning,
-    required this.paidVerify,
-    required this.orderCreated,
-    required this.newVccCard,
-    required this.checking,
-    required this.cardReady,
-    required this.newCardActivated,
-    required this.viewCard,
-    required this.close,
-    required this.paymentReceived,
-    required this.paymentNotReceived,
-    required this.recharge,
-    required this.createOrder,
-    required this.myProfile,
-    required this.saveProfile,
     required this.biometric,
     required this.biometricSub,
-    required this.agentMode,
     required this.settings,
     required this.language,
-    required this.theme,
     required this.lightMode,
     required this.darkMode,
-    required this.french,
-    required this.arabic,
-    required this.home,
-    required this.transactions,
-    required this.profile,
-    required this.activate2,
-    required this.activated,
-    required this.cardActive,
-    required this.activateCard,
-    required this.cardReady2,
-    required this.cardActivated,
-    required this.mastercard,
-    required this.cardNetwork,
   });
 }
 
 const _fr = _L(
-  activate: 'Activer ma carte',
-  activateSubtitle: 'Paiement direct USDT · Réseau Polygon',
-  chooseAmount: 'Choisir le montant de la carte',
-  payDirectly: 'Payez directement en USDT sur le réseau Polygon',
-  sendExactly: 'Envoyez exactement',
-  usdtPolygonOnly: 'USDT sur le réseau Polygon uniquement',
-  exactAmount: 'MONTANT EXACT À ENVOYER',
-  usdtAddress: 'ADRESSE USDT (POLYGON)',
-  addressCopied: 'Adresse copiée',
-  polygonWarning: '⚠ Envoyez uniquement sur le réseau Polygon. Tout envoi sur un autre réseau sera perdu.',
-  paidVerify: 'J\'ai payé — Vérifier',
-  orderCreated: 'Commande créée',
-  newVccCard: 'Nouvelle carte VCC',
-  checking: 'Vérification du paiement…',
-  cardReady: 'Carte prête !',
-  newCardActivated: 'Votre nouvelle carte VCC Mastercard est activée.',
-  viewCard: 'Voir ma carte',
-  close: 'Fermer',
-  paymentReceived: 'Paiement reçu — carte en cours d\'émission, revérifiez dans 1 min.',
-  paymentNotReceived: 'Paiement non reçu. Vérifiez que vous avez envoyé exactement',
-  recharge: 'Nouvelle carte',
-  createOrder: 'Créer ma commande',
-  myProfile: 'Mon profil',
-  saveProfile: 'Enregistrer',
   biometric: 'Protection biométrique',
   biometricSub: 'Empreinte / Face ID au démarrage',
-  agentMode: 'Mode Agent',
   settings: 'Paramètres',
   language: 'Langue',
-  theme: 'Thème',
   lightMode: 'Mode clair',
   darkMode: 'Mode sombre',
-  french: 'Français',
-  arabic: 'العربية',
-  home: 'Accueil',
-  transactions: 'Transactions',
-  profile: 'Profil',
-  activate2: 'Activer',
-  activated: 'Activée',
-  cardActive: 'Carte active · Paiements internationaux',
-  activateCard: 'Activez votre carte pour commencer',
-  cardReady2: 'Carte activée !',
-  cardActivated: 'Votre carte VCC Mastercard est prête.',
-  mastercard: 'Carte Mastercard',
-  cardNetwork: 'réseau Polygon',
 );
 
 const _ar = _L(
-  activate: 'تفعيل البطاقة',
-  activateSubtitle: 'دفع مباشر بـ USDT · شبكة Polygon',
-  chooseAmount: 'اختر قيمة البطاقة',
-  payDirectly: 'ادفع مباشرةً بـ USDT على شبكة Polygon',
-  sendExactly: 'أرسل بالضبط',
-  usdtPolygonOnly: 'USDT على شبكة Polygon فقط',
-  exactAmount: 'المبلغ الدقيق للإرسال',
-  usdtAddress: 'عنوان USDT (Polygon)',
-  addressCopied: 'تم نسخ العنوان',
-  polygonWarning: '⚠ أرسل فقط على شبكة Polygon. أي إرسال على شبكة أخرى سيُفقد.',
-  paidVerify: 'دفعت — تحقق',
-  orderCreated: 'تم إنشاء الطلب',
-  newVccCard: 'بطاقة VCC جديدة',
-  checking: 'جارٍ التحقق من الدفع…',
-  cardReady: 'البطاقة جاهزة!',
-  newCardActivated: 'بطاقة Mastercard VCC الجديدة مُفعَّلة.',
-  viewCard: 'عرض البطاقة',
-  close: 'إغلاق',
-  paymentReceived: 'تم استلام الدفع — يتم إصدار البطاقة، تحقق خلال دقيقة.',
-  paymentNotReceived: 'لم يُستلم الدفع. تأكد من إرسال بالضبط',
-  recharge: 'بطاقة جديدة',
-  createOrder: 'إنشاء طلب',
-  myProfile: 'ملفي الشخصي',
-  saveProfile: 'حفظ',
   biometric: 'الحماية البيومترية',
   biometricSub: 'بصمة الإصبع / Face ID عند التشغيل',
-  agentMode: 'وضع الوكيل',
   settings: 'الإعدادات',
   language: 'اللغة',
-  theme: 'المظهر',
   lightMode: 'المظهر الفاتح',
   darkMode: 'المظهر الداكن',
-  french: 'Français',
-  arabic: 'العربية',
-  home: 'الرئيسية',
-  transactions: 'المعاملات',
-  profile: 'الملف',
-  activate2: 'تفعيل',
-  activated: 'مُفعَّلة',
-  cardActive: 'بطاقة نشطة · مدفوعات دولية',
-  activateCard: 'فعّل بطاقتك للبدء',
-  cardReady2: 'تم تفعيل البطاقة!',
-  cardActivated: 'بطاقة VCC Mastercard جاهزة.',
-  mastercard: 'بطاقة Mastercard',
-  cardNetwork: 'شبكة Polygon',
 );
 
 _L get L => langNotifier.value == 'ar' ? _ar : _fr;
@@ -882,6 +738,127 @@ class TchipaApp extends StatelessWidget {
 }
 
 // ============================================
+// INTRO VIDEO — after the spinning T: full film (city → TCHIPA DZ tower →
+// Mena at the reception) on first launch, then only Mena's 6 s greeting.
+// ============================================
+const String kIntroFullAsset  = 'assets/intro/intro.mp4';
+const String kIntroShortAsset = 'assets/intro/intro_court.mp4';
+const String kIntroSeenKey    = 'intro_seen';
+
+class IntroVideoScreen extends StatefulWidget {
+  final String asset;
+  final Widget next;
+  const IntroVideoScreen({super.key, required this.asset, required this.next});
+
+  @override
+  State<IntroVideoScreen> createState() => _IntroVideoScreenState();
+}
+
+class _IntroVideoScreenState extends State<IntroVideoScreen> {
+  late final VideoPlayerController _ctrl;
+  bool _done = false;
+  // Browsers (PWA) refuse to autoplay with sound: start muted there and
+  // offer a sound button instead of failing.
+  bool _muted = kIsWeb;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = VideoPlayerController.asset(widget.asset);
+    // Never leave the user on a black screen if the decoder doesn't start.
+    Future.delayed(const Duration(seconds: 5), () {
+      if (mounted && !_ctrl.value.isInitialized) _finish();
+    });
+    _ctrl.initialize().then((_) async {
+      if (!mounted) return;
+      await _ctrl.setVolume(_muted ? 0 : 1);
+      setState(() {});
+      await _ctrl.play();
+    }).catchError((Object _) { _finish(); });
+    _ctrl.addListener(() {
+      final v = _ctrl.value;
+      if (v.hasError) _finish();
+      if (v.isInitialized && !v.isPlaying && v.duration > Duration.zero &&
+          v.position >= v.duration) {
+        _finish();
+      }
+    });
+  }
+
+  Future<void> _finish() async {
+    if (_done) return;
+    _done = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kIntroSeenKey, true);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(PageRouteBuilder(
+      pageBuilder: (_, __, ___) => widget.next,
+      transitionDuration: const Duration(milliseconds: 600),
+      transitionsBuilder: (_, anim, __, child) =>
+          FadeTransition(opacity: anim, child: child),
+    ));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Widget _pill(String label, VoidCallback onTap) => Material(
+        color: Colors.black.withValues(alpha: 0.45),
+        shape: const StadiumBorder(
+            side: BorderSide(color: Color(0x40FFFFFF))),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Text(label,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14)),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _ctrl.value;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(fit: StackFit.expand, children: [
+        if (v.isInitialized)
+          FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: v.size.width,
+              height: v.size.height,
+              child: VideoPlayer(_ctrl),
+            ),
+          ),
+        Positioned(
+          right: 16,
+          bottom: 16 + MediaQuery.of(context).padding.bottom,
+          child: Row(children: [
+            if (_muted) ...[
+              _pill('🔊 Son', () {
+                setState(() => _muted = false);
+                _ctrl.setVolume(1);
+              }),
+              const SizedBox(width: 10),
+            ],
+            _pill('Passer ›', _finish),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ============================================
 // SPLASH SCREEN
 // ============================================
 class SplashScreen extends StatefulWidget {
@@ -941,10 +918,20 @@ class _SplashScreenState extends State<SplashScreen>
     Future.delayed(const Duration(milliseconds: 3200), () async {
       if (!mounted) return;
       final lockEnabled = await AppLock.isEnabled();
+      final prefs = await SharedPreferences.getInstance();
+      final introSeen = prefs.getBool(kIntroSeenKey) ?? false;
       if (!mounted) return;
+      final Widget next =
+          lockEnabled ? const LockScreen() : const MainScreen();
       Navigator.of(context).pushReplacement(PageRouteBuilder(
-        pageBuilder: (_, __, ___) =>
-            lockEnabled ? const LockScreen() : const MainScreen(),
+        // The website plays its own intro, and the video never showed up in
+        // the Flutter web build (PWA) during testing: native only.
+        pageBuilder: (_, __, ___) => kIsWeb
+            ? next
+            : IntroVideoScreen(
+                asset: introSeen ? kIntroShortAsset : kIntroFullAsset,
+                next: next,
+              ),
         transitionDuration: const Duration(milliseconds: 600),
         transitionsBuilder: (_, anim, __, child) =>
             FadeTransition(opacity: anim, child: child),
@@ -983,14 +970,18 @@ class _SplashScreenState extends State<SplashScreen>
                 ),
                 // Rotating + breathing Tchipa "T" mark, centered inside the
                 // electric-arc painter. The arcs spin in their own frame; the
-                // logo spins on itself at a slower cadence with a gentle pulse.
+                // logo turns on its vertical axis (like a coin) at a slower
+                // cadence with a gentle pulse.
                 AnimatedBuilder(
                   animation: Listenable.merge([_logoSpinCtrl, _logoPulseCtrl]),
                   builder: (_, __) {
                     return Transform.scale(
                       scale: _logoPulse.value,
-                      child: Transform.rotate(
-                        angle: _logoSpinCtrl.value * 2 * pi,
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.001)
+                          ..rotateY(_logoSpinCtrl.value * 2 * pi),
                         child: Container(
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
@@ -1090,6 +1081,35 @@ class _SplashScreenState extends State<SplashScreen>
 // ============================================
 // MAIN SCREEN (3-tab shell)
 // ============================================
+// ── Mise à jour de l'APK ─────────────────────────────────────────────────
+// The APK is side-loaded, so nothing updates it for us. On launch we compare our
+// build number with the latest release's version.json and offer the new APK:
+// same signing key, so Android installs it over the old one (no uninstall).
+class UpdateCheck {
+  static Future<void> run(BuildContext context) async {
+    if (kIsWeb || kPlayBuild || kBuildNumber == 0) return;
+    try {
+      final r = await http.get(Uri.parse(kVersionUrl)).timeout(const Duration(seconds: 10));
+      if (r.statusCode != 200) return;
+      final latest = (jsonDecode(r.body)['build'] as num?)?.toInt() ?? 0;
+      if (latest <= kBuildNumber || !context.mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Nouvelle version de Tchipa'),
+          content: const Text('Une mise à jour est disponible. Télécharge-la puis appuie sur « Installer » : '
+              'ton compte et ton solde sont conservés, pas besoin de désinstaller.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Plus tard')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mettre à jour')),
+          ],
+        ),
+      );
+      if (go == true) await launchUrl(Uri.parse(kApkUrl), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+}
+
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
 
@@ -1097,8 +1117,45 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _idx = 0;
+  DateTime _lastUpdateCheck = DateTime.now();
+
+  // Android keeps the app alive in the background for days: also check for a new
+  // APK when it comes back to the foreground (at most once every 6 h).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        DateTime.now().difference(_lastUpdateCheck) > const Duration(hours: 6)) {
+      _lastUpdateCheck = DateTime.now();
+      UpdateCheck.run(context);
+    }
+  }
+
+  // "Commander dans l'app" on tchipa.co.uk opens tchipa://produit/<id> (MainActivity.kt
+  // keeps the link until we ask for it) → open that product sheet in the shop.
+  static const _deepLinks = MethodChannel('tchipa/deeplink');
+
+  Future<void> _consumeDeepLink() async {
+    String? link;
+    try {
+      link = await _deepLinks.invokeMethod<String>('initial');
+    } catch (_) {
+      return;
+    }
+    final m = RegExp(r'produit[/-](\d+)').firstMatch(link ?? '');
+    if (m == null || !mounted) return;
+    setState(() => _idx = 0);
+    Navigator.push(context,
+        MaterialPageRoute(builder: (_) => ProductScreen(productId: int.parse(m.group(1)!))));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (!kIsWeb) _deepLinks.setMethodCallHandler(null);
+    super.dispose();
+  }
   // Boutique first: PayGate/Swype cards are gone (2026-09), the shop is the product.
   static const _screens = [
     ShopScreen(),
@@ -1110,6 +1167,14 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => UpdateCheck.run(context));
+    if (!kIsWeb) {
+      _deepLinks.setMethodCallHandler((call) async {
+        if (call.method == 'ping') _consumeDeepLink();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _consumeDeepLink());
+    }
     if (UserProfile.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         setState(() => _idx = 3);
@@ -1135,8 +1200,11 @@ class _MainScreenState extends State<MainScreen> {
     return Scaffold(
       extendBody: true,
       body: IndexedStack(index: _idx, children: _screens),
+      // Android 15 draws the app edge-to-edge: lift the bar above the
+      // system navigation bar instead of letting it overlap.
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: EdgeInsets.fromLTRB(
+            20, 0, 20, max(20.0, MediaQuery.viewPaddingOf(context).bottom + 12)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(32),
           child: BackdropFilter(
@@ -1294,7 +1362,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 color: AppColors.label, fontWeight: FontWeight.bold)),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        // Clear the floating bottom nav (extendBody): with 40 the last item,
+        // the Espace agent button, stayed hidden behind it.
+        padding: EdgeInsets.fromLTRB(
+            20, 8, 20, 130 + MediaQuery.viewPaddingOf(context).bottom),
         child: Form(
           key: _formKey,
           child: Column(
@@ -1451,6 +1522,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   }
                   if (mounted) setState(() {});
                 },
+              ),
+              const SizedBox(height: 10),
+              _SettingsTile(
+                icon: Icons.telegram,
+                title: 'Groupe Telegram Tchipa',
+                subtitle: 't.me/tchipa_UK — infos, nouveautés et aide',
+                trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFFFF6A00)),
+                onTap: () => launchUrl(Uri.parse(kAgentTelegram), mode: LaunchMode.externalApplication),
               ),
               const SizedBox(height: 20),
               GestureDetector(
@@ -1708,6 +1787,9 @@ class _ElectricLogoPainter extends CustomPainter {
 // BaridiMob). Server routes: /shop/*, /wallet/*, /agent/* in backend/server.js.
 // The app never sends a price — the server charges the chosen variant's price.
 
+// Product links open the sheet on the website (website/index.html handles #produit-<id>).
+const String kShopShareBase = 'https://tchipa.co.uk/#produit-';
+
 const LinearGradient _kShopGrad =
     LinearGradient(colors: [Color(0xFFFF6A00), Color(0xFFFF3D1F)]);
 
@@ -1800,6 +1882,12 @@ class ShopApi {
     try {
       await _req('POST', '/wallet/logout', bearer: walletToken);
     } catch (_) {}
+    walletToken = null;
+    await _save(_tokKey, null);
+  }
+
+  static Future<void> deleteAccount(String pin) async {
+    await _req('POST', '/wallet/delete-account', bearer: walletToken, body: {'pin': pin});
     walletToken = null;
     await _save(_tokKey, null);
   }
@@ -1914,11 +2002,47 @@ class Cart {
     } catch (_) {
       lines.value = [];
     }
+    _scheduleSync(); // existing carts show up on the purchases page after the update
   }
 
   static Future<void> _persist() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('cart_v1', jsonEncode(lines.value.map((l) => l.toJson()).toList()));
+    _scheduleSync();
+  }
+
+  // Mirror of the cart on the server (POST /shop/cart) so Tarik sees on the
+  // purchases page what clients are about to buy. Debounced, best effort.
+  static Timer? _syncTimer;
+  static void _scheduleSync() {
+    _syncTimer?.cancel();
+    _syncTimer = Timer(const Duration(seconds: 2), _sync);
+  }
+
+  static Future<void> _sync() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      var id = p.getString('device_id');
+      if (id == null) {
+        final r = Random.secure();
+        id = List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
+        await p.setString('device_id', id);
+      }
+      await http.post(Uri.parse('$kVpsBase/shop/cart'),
+          headers: {
+            'Content-Type': 'application/json',
+            if (ShopApi.walletToken != null) 'Authorization': 'Bearer ${ShopApi.walletToken}',
+          },
+          body: jsonEncode({
+            'deviceId': id,
+            'name': UserProfile.name,
+            'phone': UserProfile.phone,
+            'items': lines.value
+                .map((l) => {'productId': l.productId, 'title': l.title, 'image': l.image,
+                             'variant': l.variant, 'qty': l.qty, 'unitUsd': l.unitUsd})
+                .toList(),
+          })).timeout(const Duration(seconds: 15));
+    } catch (_) {/* offline: next change or next launch will retry */}
   }
 
   static void add(CartLine l) {
@@ -2015,6 +2139,214 @@ Widget _netImage(String? url, {BoxFit fit = BoxFit.cover, bool thumb = true}) {
         ? CachedNetworkImage(imageUrl: url, fit: fit, placeholder: ph, errorWidget: (c2, u2, e2) => ph(c2, u2))
         : ph(c, u),
   );
+}
+
+// Full-screen photo viewer: pinch to zoom (x5), double tap to zoom in/out, swipe between photos.
+class PhotoViewerScreen extends StatefulWidget {
+  final List<String> images;
+  final int initial;
+  const PhotoViewerScreen({super.key, required this.images, this.initial = 0});
+  @override
+  State<PhotoViewerScreen> createState() => _PhotoViewerScreenState();
+}
+
+class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
+  late final PageController _pc = PageController(initialPage: widget.initial);
+  late int _i = widget.initial;
+  final Map<int, TransformationController> _tc = {};
+  bool _zoomed = false;
+  TapDownDetails? _tap;
+
+  TransformationController _ctl(int i) => _tc.putIfAbsent(i, () => TransformationController());
+
+  @override
+  void dispose() {
+    _pc.dispose();
+    for (final c in _tc.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _doubleTap() {
+    final c = _ctl(_i);
+    if (c.value.getMaxScaleOnAxis() > 1.01) {
+      c.value = Matrix4.identity();
+    } else if (_tap != null) {
+      final p = _tap!.localPosition;
+      c.value = Matrix4.identity()
+        ..translate(-p.dx * 1.5, -p.dy * 1.5)
+        ..scale(2.5);
+    }
+    setState(() => _zoomed = c.value.getMaxScaleOnAxis() > 1.01);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        PageView.builder(
+          controller: _pc,
+          physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
+          itemCount: widget.images.length,
+          onPageChanged: (i) => setState(() {
+            _ctl(_i).value = Matrix4.identity();
+            _i = i;
+            _zoomed = false;
+          }),
+          itemBuilder: (_, i) => GestureDetector(
+            onDoubleTapDown: (d) => _tap = d,
+            onDoubleTap: _doubleTap,
+            child: InteractiveViewer(
+              transformationController: _ctl(i),
+              minScale: 1,
+              maxScale: 5,
+              onInteractionEnd: (_) => setState(() => _zoomed = _ctl(i).value.getMaxScaleOnAxis() > 1.01),
+              child: Center(child: _netImage(widget.images[i], fit: BoxFit.contain, thumb: false)),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(children: [
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                onPressed: () => Navigator.pop(context),
+              ),
+              const Spacer(),
+              if (widget.images.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Text('${_i + 1}/${widget.images.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// Gallery page for the product video: first photo dimmed + big ▶, tap = full screen.
+class _VideoPoster extends StatelessWidget {
+  final String? image;
+  final VoidCallback onTap;
+  const _VideoPoster({required this.image, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(fit: StackFit.expand, children: [
+        _netImage(image, thumb: false),
+        Container(color: Colors.black.withValues(alpha: 0.35)),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
+            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 48),
+          ),
+        ),
+        const Positioned(
+          left: 0, right: 0, bottom: 44,
+          child: Text('Voir la vidéo', textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+        ),
+      ]),
+    );
+  }
+}
+
+// Full-screen player for 1688 product videos (cloud.video.taobao.com → alicdn mp4).
+class VideoViewerScreen extends StatefulWidget {
+  final String url;
+  const VideoViewerScreen({super.key, required this.url});
+  @override
+  State<VideoViewerScreen> createState() => _VideoViewerScreenState();
+}
+
+class _VideoViewerScreenState extends State<VideoViewerScreen> {
+  late final VideoPlayerController _c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.initialize().then((_) {
+      if (!mounted) return;
+      _c
+        ..setLooping(true)
+        ..play();
+      setState(() {});
+    }).catchError((_) {
+      if (mounted) setState(() => _error = true);
+    });
+    _c.addListener(_onTick);
+  }
+
+  void _onTick() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _c.removeListener(_onTick);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _c.value.isInitialized;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        Center(
+          child: _error
+              ? const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text("La vidéo n'a pas pu être chargée. Réessaie plus tard.",
+                      textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)))
+              : !ready
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : GestureDetector(
+                      onTap: () => _c.value.isPlaying ? _c.pause() : _c.play(),
+                      child: AspectRatio(
+                        aspectRatio: _c.value.aspectRatio,
+                        child: Stack(alignment: Alignment.center, children: [
+                          VideoPlayer(_c),
+                          if (!_c.value.isPlaying)
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
+                              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 48),
+                            ),
+                        ]),
+                      ),
+                    ),
+        ),
+        if (ready && !_error)
+          Positioned(
+            left: 16, right: 16,
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 20,
+            child: VideoProgressIndicator(_c, allowScrubbing: true,
+                colors: const VideoProgressColors(playedColor: Color(0xFFFF6A00))),
+          ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 class _CartButton extends StatelessWidget {
@@ -2136,6 +2468,7 @@ class ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<ShopScreen> {
   final _scroll = ScrollController();
+  bool _showTop = false; // "back to top" button, shown once the user is ~2 screens down
   final _search = TextEditingController();
   List<dynamic> _cats = [];
   String? _cat, _sub;
@@ -2153,6 +2486,8 @@ class _ShopScreenState extends State<ShopScreen> {
     super.initState();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 900) _more();
+      final show = _scroll.offset > 1500;
+      if (show != _showTop) setState(() => _showTop = show);
     });
     _reload();
   }
@@ -2225,6 +2560,38 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
+      floatingActionButton: IgnorePointer(
+        ignoring: !_showTop,
+        child: AnimatedScale(
+          scale: _showTop ? 1 : 0.6,
+          duration: const Duration(milliseconds: 200),
+          child: AnimatedOpacity(
+            opacity: _showTop ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(24),
+              elevation: 6,
+              clipBehavior: Clip.antiAlias,
+              child: Ink(
+                decoration: const BoxDecoration(gradient: _kShopGrad),
+                child: InkWell(
+                  onTap: () => _scroll.animateTo(0,
+                      duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.keyboard_arrow_up_rounded, color: Colors.white, size: 22),
+                      SizedBox(width: 4),
+                      Text('Haut', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -2247,6 +2614,10 @@ class _ShopScreenState extends State<ShopScreen> {
                     ? _sectionTitle('Pour toi', 'Les plus achetés cette semaine')
                     : const SizedBox(height: 4),
               ),
+            // List prices marked ≈ are prudent estimates (no weight before the sheet): the exact price on the
+            // sheet is lower for ~90 % of them — say it, so the list doesn't look dearer than resellers (2026-11-28).
+            if (_items.any((p) => (p as Map)['estimated'] == true))
+              SliverToBoxAdapter(child: _estimateNote()),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
               sliver: SliverGrid(
@@ -2262,7 +2633,7 @@ class _ShopScreenState extends State<ShopScreen> {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.only(top: 18, bottom: 130),
+                padding: EdgeInsets.only(top: 18, bottom: 130 + MediaQuery.viewPaddingOf(context).bottom),
                 child: Center(
                   child: (!_hasMore && _items.isEmpty && _err == null && !_loading)
                       ? Column(children: [
@@ -2575,9 +2946,9 @@ class _PromoCarouselState extends State<_PromoCarousel> {
       [Color(0xFFFF8A00), Color(0xFFE8340C)]
     ),
     (
-      Icons.child_care_rounded,
-      'Nouveau : Enfants & chaussures',
-      'Bébé, fille, garçon — vêtements et chaussures.',
+      Icons.checkroom_rounded,
+      'Nouveau : vestes, ados & sacs',
+      'Vestes et manteaux pour tous, ados 12-16 ans, sacs femme.',
       [Color(0xFFF472B6), Color(0xFFFF3D1F)]
     ),
     (
@@ -2750,18 +3121,40 @@ class _SubBubble extends StatelessWidget {
   }
 }
 
-class _ProductTile extends StatelessWidget {
+class _ProductTile extends StatefulWidget {
   final Map<String, dynamic> p;
   const _ProductTile({required this.p});
+  @override
+  State<_ProductTile> createState() => _ProductTileState();
+}
+
+class _ProductTileState extends State<_ProductTile> {
+  // Opening the sheet gives the exact price: written back into the list item (shared map) so the
+  // tile no longer shows the estimate when the client comes back.
+  void _exact(num from, num? to) {
+    if (!mounted) return;
+    setState(() {
+      widget.p['priceFrom'] = from;
+      widget.p['priceTo'] = to;
+      widget.p['estimated'] = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = widget.p;
     final from = (p['priceFrom'] as num).toDouble();
     final to = ((p['priceTo'] as num?) ?? from).toDouble();
     final sold = (p['sold'] as num?) ?? 0;
+    final estimated = p['estimated'] == true;
     return GestureDetector(
       onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => ProductScreen(productId: p['id'] as int))),
+          context,
+          MaterialPageRoute(
+              builder: (_) => ProductScreen(
+                  productId: p['id'] as int,
+                  listPrice: estimated ? from : null,
+                  onExactPrice: _exact))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         AspectRatio(
           aspectRatio: 0.82,
@@ -2799,7 +3192,10 @@ class _ProductTile extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(2, 4, 2, 2),
           child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            if (to > from + 0.01)
+            // ≈ : price estimated from the 1688 search page (no weight yet) — exact on the sheet.
+            if (estimated)
+              Text('≈ ', style: TextStyle(color: AppColors.hint, fontSize: 14, fontWeight: FontWeight.w700))
+            else if (to > from + 0.01)
               Text('dès ', style: TextStyle(color: AppColors.hint, fontSize: 11)),
             Text(_usd(from),
                 style: TextStyle(color: AppColors.label, fontSize: 16.5, fontWeight: FontWeight.w900)),
@@ -2809,6 +3205,30 @@ class _ProductTile extends StatelessWidget {
     );
   }
 }
+
+Widget _estimateNote() => Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 2),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+            color: const Color(0xFF16A34A).withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          const Icon(Icons.trending_down_rounded, size: 18, color: Color(0xFF16A34A)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '≈ = prix estimé. ', style: TextStyle(color: AppColors.label, fontWeight: FontWeight.w700)),
+                TextSpan(
+                    text: 'Le prix exact, livraison comprise, est souvent plus bas sur la fiche.',
+                    style: TextStyle(color: AppColors.sublabel)),
+              ]),
+              style: const TextStyle(fontSize: 12.5, height: 1.3),
+            ),
+          ),
+        ]),
+      ),
+    );
 
 class _TileSkeleton extends StatelessWidget {
   const _TileSkeleton();
@@ -2848,7 +3268,9 @@ String _optLabel(String k) {
 
 class ProductScreen extends StatefulWidget {
   final int productId;
-  const ProductScreen({super.key, required this.productId});
+  final double? listPrice;                       // estimated price shown in the list, if any
+  final void Function(num from, num? to)? onExactPrice;
+  const ProductScreen({super.key, required this.productId, this.listPrice, this.onExactPrice});
   @override
   State<ProductScreen> createState() => _ProductScreenState();
 }
@@ -2858,6 +3280,7 @@ class _ProductScreenState extends State<ProductScreen> {
   String? _err;
   final Map<String, String> _sel = {};
   int _qty = 1, _img = 0;
+  final PageController _pages = PageController();
 
   List<Map<String, dynamic>> get _variants =>
       ((_p?['variants'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -2893,8 +3316,12 @@ class _ProductScreenState extends State<ProductScreen> {
       final d = await ShopApi.product(widget.productId);
       if (!mounted) return;
       setState(() => _p = d);
+      final from = d['priceFrom'] as num?;
+      if (from != null && d['estimated'] != true) widget.onExactPrice?.call(from, d['priceTo'] as num?);
       if (_variants.isNotEmpty) {
-        (_variants.first['props'] as Map).forEach((k, v) => _sel['$k'] = '$v');
+        // Start on the cheapest variant so the sheet shows the same price as the list ("dès").
+        final cheapest = _variants.reduce((a, b) => (a['priceUsd'] as num) <= (b['priceUsd'] as num) ? a : b);
+        (cheapest['props'] as Map).forEach((k, v) => _sel['$k'] = '$v');
         setState(() {});
       }
     } on ApiError catch (e) {
@@ -2918,6 +3345,135 @@ class _ProductScreenState extends State<ProductScreen> {
         if ('${props[key]}' != value) return false;
         return _sel.entries.where((e) => e.key != key).every((e) => '${props[e.key]}' == e.value);
       });
+
+  bool _sharing = false;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  // Share = photo + name + price + link tchipa.co.uk/#produit-<id> (the site opens the
+  // product sheet straight away) — agents send it on WhatsApp/Telegram to their clients.
+  String get _shareLink => '$kShopShareBase${widget.productId}';
+
+  String _shareText(Map<String, dynamic> p) {
+    final from = p['priceFrom'] as num?, to = p['priceTo'] as num?;
+    final price = from == null ? '' : (to != null && to > from ? 'dès ${_usd(from)}' : _usd(from));
+    final opts = ((p['options'] as Map?) ?? {}).entries
+        .map((e) => '${e.key} : ${(e.value as List).take(12).join(', ')}')
+        .join('\n');
+    return '${p['title']}${price.isEmpty ? '' : ' — $price'}\n'
+        '${opts.isEmpty ? '' : '$opts\n'}'
+        'Réf. ${widget.productId}\n'
+        'Livré en Algérie, douane comprise.\n'
+        '$_shareLink';
+  }
+
+  Future<void> _share() async {
+    final p = _p;
+    if (p == null) return;
+    final video = (p['video'] is String && (p['video'] as String).startsWith('http')) ? p['video'] as String : null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library_rounded, color: Color(0xFFFF6A00)),
+            title: Text('Partager le produit', style: TextStyle(color: AppColors.label, fontWeight: FontWeight.w700)),
+            subtitle: Text(video != null ? 'Les photos, la vidéo, le prix, les tailles et le lien' : 'Toutes les photos, le prix, les tailles et le lien',
+                style: TextStyle(color: AppColors.sublabel)),
+            onTap: () => Navigator.pop(ctx, 'all'),
+          ),
+          if (video != null && !kIsWeb)
+            ListTile(
+              leading: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF6A00)),
+              title: Text('Partager la vidéo', style: TextStyle(color: AppColors.label, fontWeight: FontWeight.w700)),
+              subtitle: Text('La vidéo du produit, le prix et le lien', style: TextStyle(color: AppColors.sublabel)),
+              onTap: () => Navigator.pop(ctx, 'video'),
+            ),
+          ListTile(
+            leading: const Icon(Icons.link_rounded, color: Color(0xFFFF6A00)),
+            title: Text('Partager le lien seulement', style: TextStyle(color: AppColors.label, fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.pop(ctx, 'text'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.copy_rounded, color: Color(0xFFFF6A00)),
+            title: Text('Copier le lien', style: TextStyle(color: AppColors.label, fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.pop(ctx, 'copy'),
+          ),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final text = _shareText(p);
+    if (choice == 'copy') {
+      await Clipboard.setData(ClipboardData(text: _shareLink));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Lien copié'), behavior: SnackBarBehavior.floating));
+      }
+      return;
+    }
+    setState(() => _sharing = true);
+    try {
+      // 1688 video: cloud.video.taobao.com redirects to an alicdn mp4 (http follows it).
+      Future<XFile?> videoFile(String dir) async {
+        try {
+          final r = await http.get(Uri.parse(video!)).timeout(const Duration(seconds: 60));
+          final type = r.headers['content-type'] ?? '';
+          if (r.statusCode != 200 || r.bodyBytes.isEmpty || !type.startsWith('video')) return null;
+          final f = File('$dir/tchipa_${widget.productId}_video.mp4');
+          await f.writeAsBytes(r.bodyBytes);
+          return XFile(f.path, mimeType: 'video/mp4');
+        } catch (_) {
+          return null;
+        }
+      }
+      if (choice == 'video' && video != null) {
+        final f = await videoFile((await getTemporaryDirectory()).path);
+        if (f != null) {
+          await Share.shareXFiles([f], text: text, subject: '${p['title']}');
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('Vidéo indisponible, seul le lien est partagé'), behavior: SnackBarBehavior.floating));
+          }
+          await Share.share(text, subject: '${p['title']}');
+        }
+        return;
+      }
+      final imgs = ((p['images'] as List?) ?? [p['image']]).whereType<String>().take(10).toList();
+      if (choice == 'all' && !kIsWeb && (imgs.isNotEmpty || video != null)) {
+        final dir = (await getTemporaryDirectory()).path;
+        final files = <XFile>[];
+        final vid = video != null ? videoFile(dir) : Future<XFile?>.value(null);
+        await Future.wait(imgs.asMap().entries.map((e) async {
+          try {
+            final r = await http.get(Uri.parse(e.value)).timeout(const Duration(seconds: 10));
+            if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
+              final f = File('$dir/tchipa_${widget.productId}_${e.key}.jpg');
+              await f.writeAsBytes(r.bodyBytes);
+              files.add(XFile(f.path, mimeType: 'image/jpeg'));
+            }
+          } catch (_) {/* skip this photo */}
+        }));
+        files.sort((a, b) => a.path.compareTo(b.path));
+        final v = await vid;
+        if (v != null) files.add(v);
+        if (files.isNotEmpty) {
+          await Share.shareXFiles(files, text: text, subject: '${p['title']}');
+          return;
+        }
+      }
+      await Share.share(text, subject: '${p['title']}');
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
 
   void _add() {
     final v = _current;
@@ -2952,7 +3508,17 @@ class _ProductScreenState extends State<ProductScreen> {
         scrolledUnderElevation: 0,
         title: Text(p == null ? '' : '${p['sub'] ?? p['category'] ?? ''}',
             style: TextStyle(color: AppColors.label, fontSize: 16, fontWeight: FontWeight.w700)),
-        actions: const [Padding(padding: EdgeInsets.only(right: 12), child: _CartButton())],
+        actions: [
+          if (p != null)
+            IconButton(
+              tooltip: 'Partager',
+              icon: _sharing
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.share_rounded),
+              onPressed: _sharing ? null : _share,
+            ),
+          const Padding(padding: EdgeInsets.only(right: 12), child: _CartButton()),
+        ],
       ),
       body: p == null
           ? Center(
@@ -2965,6 +3531,10 @@ class _ProductScreenState extends State<ProductScreen> {
 
   Widget _body(Map<String, dynamic> p) {
     final images = ((p['images'] as List?) ?? []).cast<String>();
+    // 1688 video (when the product has one) = last page of the gallery, as on the site.
+    final video = (p['video'] is String && (p['video'] as String).startsWith('http')) ? p['video'] as String : null;
+    final pageCount = images.length + (video != null ? 1 : 0);
+    void openVideo() => Navigator.push(context, MaterialPageRoute(builder: (_) => VideoViewerScreen(url: video!)));
     final v = _current;
     final opts = _options;
     final hasSize = opts.keys.any((k) => k.toLowerCase().contains('size') || k.toLowerCase().contains('height'));
@@ -2976,32 +3546,56 @@ class _ProductScreenState extends State<ProductScreen> {
             aspectRatio: 0.9,
             child: Stack(children: [
               PageView.builder(
-                itemCount: max(1, images.length),
+                controller: _pages,
+                itemCount: max(1, pageCount),
                 onPageChanged: (i) => setState(() => _img = i),
-                itemBuilder: (_, i) => _netImage(images.isEmpty ? null : images[i], thumb: false),
+                itemBuilder: (_, i) => i >= images.length && video != null
+                    ? _VideoPoster(image: images.isEmpty ? null : images.first, onTap: openVideo)
+                    : GestureDetector(
+                  onTap: images.isEmpty
+                      ? null
+                      : () => Navigator.push(context, MaterialPageRoute(
+                          builder: (_) => PhotoViewerScreen(images: images, initial: i))),
+                  child: _netImage(images.isEmpty ? null : images[i], thumb: false),
+                ),
               ),
-              if (images.length > 1)
+              if (images.isNotEmpty && _img < images.length)
+                Positioned(
+                  left: 14, bottom: 14,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 18),
+                    ),
+                  ),
+                ),
+              if (pageCount > 1)
                 Positioned(
                   right: 14, bottom: 14,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
-                    child: Text('${_img + 1}/${images.length}',
+                    child: Text(_img >= images.length ? 'Vidéo' : '${_img + 1}/${images.length}',
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                 ),
             ]),
           ),
-          if (images.length > 1)
+          if (pageCount > 1)
             SizedBox(
               height: 64,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                itemCount: images.length,
+                itemCount: pageCount,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => Container(
+                itemBuilder: (_, i) => GestureDetector(
+                 onTap: () => _pages.animateToPage(i,
+                     duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
+                 child: Container(
                   width: 54,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
@@ -3009,7 +3603,11 @@ class _ProductScreenState extends State<ProductScreen> {
                     border: Border.all(
                         color: i == _img ? const Color(0xFFFF3D1F) : Colors.transparent, width: 2),
                   ),
-                  child: _netImage(images[i]),
+                  child: i >= images.length
+                      ? Container(color: Colors.black,
+                          child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30))
+                      : _netImage(images[i]),
+                 ),
                 ),
               ),
             ),
@@ -3037,9 +3635,24 @@ class _ProductScreenState extends State<ProductScreen> {
               if (v == null)
                 Text('Cette combinaison n\'est pas disponible',
                     style: TextStyle(color: AppColors.sublabel, fontSize: 12.5)),
+              // The list showed an estimate (≈): say why the price changed instead of letting it look like a bug.
+              if (widget.listPrice != null && p['priceFrom'] != null &&
+                  ((p['priceFrom'] as num) - widget.listPrice!).abs() >= 0.5)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                      'Prix exact calculé pour ce modèle (poids réel). '
+                      'La liste affichait une estimation ≈ ${_usd(widget.listPrice!)}.',
+                      style: TextStyle(color: AppColors.sublabel, fontSize: 12.5)),
+                ),
               const SizedBox(height: 8),
               Text('${p['title']}',
                   style: TextStyle(color: AppColors.label, fontSize: 18, fontWeight: FontWeight.w700, height: 1.3)),
+              const SizedBox(height: 4),
+              // Product reference = catalogue id (same number as in the share link and the
+              // purchases page) so clients/agents can quote it on WhatsApp.
+              SelectableText('Réf. ${widget.productId}',
+                  style: TextStyle(color: AppColors.sublabel, fontSize: 13, fontWeight: FontWeight.w600)),
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
@@ -3307,6 +3920,7 @@ class _CartScreenState extends State<CartScreen> {
                     Text(l.title, maxLines: 2, overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: AppColors.label, fontWeight: FontWeight.w600)),
                     Text(l.variantLabel, style: TextStyle(color: AppColors.sublabel, fontSize: 12)),
+                    Text('Réf. ${l.productId}', style: TextStyle(color: AppColors.sublabel, fontSize: 12)),
                     Text(_usd(l.unitUsd * l.qty),
                         style: const TextStyle(color: Color(0xFFFF6A00), fontWeight: FontWeight.w800)),
                   ])),
@@ -3440,7 +4054,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ? _loginPrompt()
             : RefreshIndicator(
                 onRefresh: _load,
-                child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 120), children: [
+                child: ListView(padding: EdgeInsets.fromLTRB(20, 16, 20, 120 + MediaQuery.viewPaddingOf(context).bottom), children: [
                   Text('Mon solde',
                       style: TextStyle(color: AppColors.label, fontSize: 28, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 14),
@@ -3504,10 +4118,67 @@ class _WalletScreenState extends State<WalletScreen> {
                     },
                     child: Text('Se déconnecter', style: TextStyle(color: AppColors.hint)),
                   ),
+                  TextButton(
+                    onPressed: _deleteAccount,
+                    child: const Text('Supprimer mon compte', style: TextStyle(color: Color(0xFFF97066))),
+                  ),
                 ]),
               ),
       ),
     );
+  }
+
+  // Google Play exige la suppression du compte depuis l'app. Le serveur refuse
+  // tant qu'il reste du solde ou une commande en cours.
+  Future<void> _deleteAccount() async {
+    final pin = TextEditingController();
+    String? err;
+    bool busy = false;
+    final done = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Supprimer mon compte'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Ton PIN, ton email et tes sessions seront effacés, ainsi que tes adresses de livraison. '
+                'L\'historique des commandes et du solde est gardé de façon anonyme pour la comptabilité. '
+                'C\'est définitif.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: pin,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 8,
+              decoration: const InputDecoration(labelText: 'Ton PIN pour confirmer', counterText: ''),
+            ),
+            if (err != null)
+              Padding(padding: const EdgeInsets.only(top: 8),
+                  child: Text(err!, style: const TextStyle(color: Color(0xFFF97066)))),
+          ]),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setD(() { busy = true; err = null; });
+                      try {
+                        await ShopApi.deleteAccount(pin.text.trim());
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } on ApiError catch (e) {
+                        setD(() { busy = false; err = e.message; });
+                      }
+                    },
+              child: const Text('Supprimer', style: TextStyle(color: Color(0xFFF97066))),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (done == true && mounted) {
+      setState(() => _me = null);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ton compte a été supprimé.')));
+    }
   }
 
   Widget _historyRow(Map<String, dynamic> h) {
@@ -3603,7 +4274,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               onRefresh: _load,
               child: _orders!.isEmpty
                   ? ListView(children: [
-                      const SizedBox(height: 120),
+                      SizedBox(height: 120 + MediaQuery.viewPaddingOf(context).bottom),
                       Center(child: Text('Pas encore de commande', style: TextStyle(color: AppColors.sublabel))),
                     ])
                   : ListView(padding: const EdgeInsets.all(16), children: [
@@ -3643,8 +4314,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ClipRRect(borderRadius: BorderRadius.circular(8),
                   child: SizedBox(width: 44, height: 44, child: _netImage(it['image'] as String?))),
               const SizedBox(width: 10),
-              Expanded(child: Text('${it['qty']} × ${it['title']}', maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: AppColors.sublabel, fontSize: 13))),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${it['qty']} × ${it['title']}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppColors.sublabel, fontSize: 13)),
+                if (it['productId'] != null)
+                  Text('Réf. ${it['productId']}', style: TextStyle(color: AppColors.textDim, fontSize: 11.5)),
+              ])),
             ]),
           ),
       ]),
@@ -3666,6 +4341,52 @@ class AgentWalletScreen extends StatefulWidget {
 }
 
 class _AgentWalletScreenState extends State<AgentWalletScreen> {
+  // USDT addresses come from /agent/me; an older backend sends none and the block stays hidden.
+  List<Widget> _rechargeSection() {
+    final addresses = (_me?['paymentAddresses'] as List?) ?? const [];
+    if (kPlayBuild || addresses.isEmpty) return const [];
+    final selected = addresses[_payNetwork.clamp(0, addresses.length - 1)] as Map;
+    final String network = selected['network'];
+    final String address = selected['address'];
+    return [
+      const SizedBox(height: 14),
+      Text('Recharger ma provision', style: TextStyle(color: AppColors.label, fontSize: 15, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        for (var i = 0; i < addresses.length; i++)
+          ChoiceChip(
+              label: Text('USDT ${addresses[i]['network']}'),
+              selected: identical(addresses[i], selected),
+              onSelected: (_) => setState(() => _payNetwork = i)),
+      ]),
+      const SizedBox(height: 12),
+      Center(
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+          child: QrImageView(data: address, size: 180, backgroundColor: Colors.white),
+        ),
+      ),
+      const SizedBox(height: 10),
+      SelectableText(address, textAlign: TextAlign.center, style: TextStyle(color: AppColors.label, fontSize: 13)),
+      const SizedBox(height: 6),
+      Center(
+        child: TextButton.icon(
+          icon: const Icon(Icons.copy_rounded, size: 18),
+          label: const Text('Copier l\'adresse'),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            await Clipboard.setData(ClipboardData(text: address));
+            messenger.showSnackBar(SnackBar(content: Text('Adresse $network copiée')));
+          },
+        ),
+      ),
+      Text('Envoie uniquement de l\'USDT sur le réseau $network : un envoi sur un autre réseau peut être perdu. '
+          'Ta provision est chargée après vérification du paiement par Tchipa.',
+          style: const TextStyle(color: Color(0xFFF79009), fontSize: 12.5)),
+    ];
+  }
+
   final _actPhone = TextEditingController();
   final _pin = TextEditingController();
   final _phone = TextEditingController();
@@ -3674,6 +4395,7 @@ class _AgentWalletScreenState extends State<AgentWalletScreen> {
   final _ref = TextEditingController();
   Map<String, dynamic>? _me;
   List<dynamic> _credits = [];
+  int _payNetwork = 0;
   bool _busy = false;
   String? _err;
   String _idem = _idemKey();
@@ -3798,6 +4520,7 @@ class _AgentWalletScreenState extends State<AgentWalletScreen> {
                     style: const TextStyle(color: Color(0xFF12B76A), fontSize: 16, fontWeight: FontWeight.w700)),
                 Text('Chaque crédit client est pris sur ta provision. Pour la recharger, paie Tchipa.',
                     style: TextStyle(color: AppColors.sublabel, fontSize: 12.5)),
+                ..._rechargeSection(),
               ]),
             ),
           const SizedBox(height: 18),
