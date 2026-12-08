@@ -17,6 +17,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'dart:io' show File;
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:image_picker/image_picker.dart';
 
 // ============================================
 // CONFIGURATION
@@ -1169,6 +1170,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => UpdateCheck.run(context));
+    // PWA opened by the iPhone shortcut "Chercher sur Tchipa": ?photo=<search id> → its results.
+    final photo = kIsWeb ? Uri.base.queryParameters['photo'] : null;
+    if (photo != null && photo.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.push(context, MaterialPageRoute(builder: (_) => LensScreen(searchId: photo)));
+      });
+    }
     if (!kIsWeb) {
       _deepLinks.setMethodCallHandler((call) async {
         if (call.method == 'ping') _consumeDeepLink();
@@ -1833,7 +1841,7 @@ class ShopApi {
   }
 
   static Future<Map<String, dynamic>> _req(String method, String path,
-      {Map<String, dynamic>? body, String? bearer}) async {
+      {Map<String, dynamic>? body, String? bearer, Duration timeout = const Duration(seconds: 25)}) async {
     final uri = Uri.parse('$kVpsBase$path');
     final h = {
       'Content-Type': 'application/json',
@@ -1842,10 +1850,8 @@ class ShopApi {
     http.Response r;
     try {
       r = method == 'GET'
-          ? await http.get(uri, headers: h).timeout(const Duration(seconds: 25))
-          : await http
-              .post(uri, headers: h, body: jsonEncode(body ?? {}))
-              .timeout(const Duration(seconds: 25));
+          ? await http.get(uri, headers: h).timeout(timeout)
+          : await http.post(uri, headers: h, body: jsonEncode(body ?? {})).timeout(timeout);
     } on TimeoutException {
       throw ApiError(0, 'Le serveur ne répond pas. Réessaie dans un instant.', {});
     } catch (_) {
@@ -1910,6 +1916,15 @@ class ShopApi {
   }
 
   static Future<Map<String, dynamic>> product(int id) => _req('GET', '/shop/products/$id');
+
+  // Recherche par photo: the server looks for the same product on 1688 (TMAPI image search, ~5-15 s).
+  static Future<List<dynamic>> lensResult(String id) async =>
+      (await _req('GET', '/shop/lens/${Uri.encodeComponent(id)}'))['items'] as List;
+
+  static Future<List<dynamic>> lens(List<int> jpeg) async =>
+      (await _req('POST', '/shop/lens',
+              body: {'image': base64Encode(jpeg)}, timeout: const Duration(seconds: 75)))['items']
+          as List;
 
   static Future<Map<String, dynamic>> placeOrder(
           List<CartLine> lines, Map<String, String> delivery, String idem) =>
@@ -2714,6 +2729,11 @@ class _ShopScreenState extends State<ShopScreen> {
                 icon: Icon(Icons.close_rounded, color: AppColors.hint, size: 20),
                 onPressed: () => _openCat(null),
               ),
+            IconButton(
+              tooltip: 'Recherche par photo',
+              icon: const Icon(Icons.photo_camera_outlined, color: Color(0xFFFF3D1F), size: 22),
+              onPressed: () => LensScreen.start(context),
+            ),
           ]),
         ),
       ]),
@@ -3229,6 +3249,173 @@ Widget _estimateNote() => Padding(
         ]),
       ),
     );
+
+// ── Recherche par photo ─────────────────────────────────────────────────
+// The client picks a screenshot (Instagram/TikTok ad, another shop…) or takes a photo; the server
+// finds the same product on 1688 and returns it priced like the vitrine (≈ until the sheet is opened).
+class LensScreen extends StatefulWidget {
+  final List<int>? image;
+  final String? searchId; // results of a search already made (iPhone shortcut → PWA ?photo=<id>)
+  const LensScreen({super.key, this.image, this.searchId});
+
+  static Future<void> start(BuildContext context) async {
+    final src = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Recherche par photo',
+                style: TextStyle(color: AppColors.label, fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text("Un article vu sur Instagram, TikTok ou ailleurs ? Envoie la capture : on le cherche "
+                "directement chez le fournisseur, livraison en Algérie comprise.",
+                style: TextStyle(color: AppColors.sublabel, fontSize: 13, height: 1.3)),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.photo_library_outlined, color: Color(0xFFFF3D1F)),
+              title: Text("Choisir une capture d'écran", style: TextStyle(color: AppColors.label)),
+              onTap: () => Navigator.pop(c, ImageSource.gallery),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.photo_camera_outlined, color: Color(0xFFFF3D1F)),
+              title: Text('Prendre une photo', style: TextStyle(color: AppColors.label)),
+              onTap: () => Navigator.pop(c, ImageSource.camera),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (src == null) return;
+    XFile? f;
+    try {
+      // 720 px / q70 keeps the JPEG well under the server's 300 KB limit.
+      f = await ImagePicker().pickImage(source: src, maxWidth: 720, maxHeight: 1280, imageQuality: 70);
+    } catch (_) {
+      f = null;
+    }
+    if (f == null || !context.mounted) return;
+    final bytes = await f.readAsBytes();
+    if (!context.mounted) return;
+    if (bytes.length > 300 * 1024) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Image trop lourde, essaie une autre capture.')));
+      return;
+    }
+    Navigator.push(context, MaterialPageRoute(builder: (_) => LensScreen(image: bytes)));
+  }
+
+  @override
+  State<LensScreen> createState() => _LensScreenState();
+}
+
+class _LensScreenState extends State<LensScreen> {
+  List<dynamic>? _items;
+  String? _err;
+
+  @override
+  void initState() {
+    super.initState();
+    _search();
+  }
+
+  Future<void> _search() async {
+    setState(() { _items = null; _err = null; });
+    try {
+      final r = widget.image != null
+          ? await ShopApi.lens(widget.image!)
+          : await ShopApi.lensResult(widget.searchId ?? '');
+      if (mounted) setState(() => _items = r.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _err = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        backgroundColor: AppColors.bg,
+        elevation: 0,
+        iconTheme: IconThemeData(color: AppColors.label),
+        title: Text('Recherche par photo',
+            style: TextStyle(color: AppColors.label, fontWeight: FontWeight.w800, fontSize: 17)),
+        actions: const [_CartButton(), SizedBox(width: 8)],
+      ),
+      body: CustomScrollView(slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (widget.image != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.memory(Uint8List.fromList(widget.image!), width: 74, height: 96, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Text(
+                  items == null && _err == null
+                      ? 'On cherche cet article chez les fournisseurs…'
+                      : (items != null && items.isNotEmpty
+                          ? "${items.length} modèles trouvés. Les premiers sont les plus ressemblants : "
+                              "ouvre une fiche pour voir les photos et le prix exact livré."
+                          : (_err ?? '')),
+                  style: TextStyle(color: AppColors.sublabel, fontSize: 13.5, height: 1.35),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        if (items != null && items.any((p) => (p as Map)['estimated'] == true))
+          SliverToBoxAdapter(child: _estimateNote()),
+        if (_err != null)
+          SliverToBoxAdapter(
+            child: Center(
+              child: TextButton.icon(
+                onPressed: _search,
+                icon: const Icon(Icons.refresh_rounded, color: Color(0xFFFF3D1F)),
+                label: const Text('Réessayer', style: TextStyle(color: Color(0xFFFF3D1F))),
+              ),
+            ),
+          ),
+        if (items != null && items.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(30),
+              child: Column(children: [
+                Icon(Icons.search_off_rounded, size: 46, color: AppColors.hint),
+                const SizedBox(height: 8),
+                Text('Aucun modèle trouvé. Essaie une capture où l\'article est bien visible.',
+                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.sublabel)),
+              ]),
+            ),
+          ),
+        if (_err == null && (items == null || items.isNotEmpty))
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(14, 6, 14, 40 + MediaQuery.viewPaddingOf(context).bottom),
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2, mainAxisSpacing: 14, crossAxisSpacing: 12, childAspectRatio: 0.58),
+              delegate: SliverChildBuilderDelegate(
+                (_, i) => items == null
+                    ? const _TileSkeleton()
+                    : _ProductTile(p: items[i] as Map<String, dynamic>),
+                childCount: items == null ? 6 : items.length,
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
 
 class _TileSkeleton extends StatelessWidget {
   const _TileSkeleton();
