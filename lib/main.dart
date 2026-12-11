@@ -1050,15 +1050,6 @@ class _SplashScreenState extends State<SplashScreen>
                           letterSpacing: 8,
                         )),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Carte Virtuelle · Paiements Sécurisés',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.55),
-                      fontSize: 13,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
                   const SizedBox(height: 32),
                   SizedBox(
                     width: 28, height: 28,
